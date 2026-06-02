@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2026-03-24 - [Defer Parsing and Use Optimized Byte Search in Client IP Middleware]
+**Learning:** `net.ParseIP` has overhead. In client IP middleware, it's often executed unconditionally to match against trusted proxies. However, if no trusted proxies are configured, this parsing is completely unnecessary. Furthermore, `strings.Index(s, ",")` allocates memory internally for standard string searching, whereas `strings.IndexByte(s, ',')` is optimized for single-byte lookup and avoids conversion overhead.
+**Action:** Always wrap expensive parsing (like `net.ParseIP`) in conditions (e.g., `if len(trustedProxies) > 0`) so they are only evaluated when their results are actually needed. Use `strings.IndexByte(s, c)` instead of `strings.Index(s, "c")` for single-character searches.
