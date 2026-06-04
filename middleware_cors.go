@@ -31,12 +31,20 @@ func DefaultCORS() Middleware {
 
 // CORS 跨域资源共享中间件。
 func CORS(opts CORSOptions) Middleware {
+	hasStarOrigin := false
+	for _, o := range opts.AllowedOrigins {
+		if o == "*" {
+			hasStarOrigin = true
+			break
+		}
+	}
+
 	// Pre-calculate allowed methods and headers to avoid allocation on every preflight request
-	allowedMethods := strings.Join(opts.AllowedMethods, ", ")
-	allowedHeaders := strings.Join(opts.AllowedHeaders, ", ")
-	var exposedHeaders string
+	allowedMethodsSlice := []string{strings.Join(opts.AllowedMethods, ", ")}
+	allowedHeadersSlice := []string{strings.Join(opts.AllowedHeaders, ", ")}
+	var exposedHeadersSlice []string
 	if len(opts.ExposedHeaders) > 0 {
-		exposedHeaders = strings.Join(opts.ExposedHeaders, ", ")
+		exposedHeadersSlice = []string{strings.Join(opts.ExposedHeaders, ", ")}
 	}
 
 	return func(next http.Handler) http.Handler {
@@ -49,11 +57,13 @@ func CORS(opts CORSOptions) Middleware {
 			}
 
 			// Origin 匹配逻辑
-			allowed := false
-			for _, o := range opts.AllowedOrigins {
-				if o == "*" || o == origin {
-					allowed = true
-					break
+			allowed := hasStarOrigin
+			if !allowed {
+				for _, o := range opts.AllowedOrigins {
+					if o == origin {
+						allowed = true
+						break
+					}
 				}
 			}
 
@@ -77,15 +87,13 @@ func CORS(opts CORSOptions) Middleware {
 				// 如果没有 Credentials，可以使用配置的值（可能是 "*"）
 				// 为了简化，如果有 "*" 匹配，直接返回 "*"
 				// 否则返回具体的 origin
-				val := origin
-				for _, o := range opts.AllowedOrigins {
-					if o == "*" {
-						val = "*"
-						break
-					}
+				if hasStarOrigin {
+					h["Access-Control-Allow-Origin"] = []string{"*"}
+					varyByOrigin = false
+				} else {
+					h["Access-Control-Allow-Origin"] = []string{origin}
+					varyByOrigin = true
 				}
-				h["Access-Control-Allow-Origin"] = []string{val}
-				varyByOrigin = val != "*"
 			}
 
 			if varyByOrigin {
@@ -94,10 +102,12 @@ func CORS(opts CORSOptions) Middleware {
 
 			// 处理 Preflight OPTIONS 请求
 			if r.Method == http.MethodOptions {
-				h["Access-Control-Allow-Methods"] = []string{allowedMethods}
-				h["Access-Control-Allow-Headers"] = []string{allowedHeaders}
-				if exposedHeaders != "" {
-					h["Access-Control-Expose-Headers"] = []string{exposedHeaders}
+				// ⚡ Bolt: 对于终端处理器（不再调用 next.ServeHTTP），下游无法修改 header map 的 slice，
+				// 因此可以直接赋值预分配的全局/共享切片，实现真正的零分配。
+				h["Access-Control-Allow-Methods"] = allowedMethodsSlice
+				h["Access-Control-Allow-Headers"] = allowedHeadersSlice
+				if exposedHeadersSlice != nil {
+					h["Access-Control-Expose-Headers"] = exposedHeadersSlice
 				}
 				w.WriteHeader(http.StatusNoContent)
 				return
