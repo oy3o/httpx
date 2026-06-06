@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2026-06-06 - [Defer ParseIP in Middleware]
+**Learning:** `net.ParseIP` allocates memory and consumes CPU. In `NewClientIPMiddleware`, this was running unconditionally, even when no trusted proxies were configured (the default case), causing unnecessary per-request overhead.
+**Action:** Defer expensive parsing operations (like `net.ParseIP`) by wrapping them in pre-condition checks (`if len(trustedProxies) > 0`) so they only run when their result is actually needed.
