@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2026-06-07 - [Zero out string fields before sync.Pool.Put in error handler]
+**Learning:** When returning struct types like `Response[any]` to a `sync.Pool` in `error_func.go`, retaining string references (like dynamically generated error messages) causes the underlying string backing arrays to be kept alive, leading to hidden memory retention.
+**Action:** Always explicitly zero out string fields (`resp.Message = ""`, `resp.Code = ""`) before calling `pool.Put()` to prevent memory leaks.
