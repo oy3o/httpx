@@ -91,6 +91,9 @@ func NewHandler[Req any, Res any](fn HandlerFunc[Req, Res], opts ...Option) http
 			}
 
 			// 清理引用，避免内存泄漏
+			resp.Code = ""
+			resp.Message = ""
+			resp.TraceID = ""
 			var zero Res
 			resp.Data = zero
 			respPool.Put(resp)
