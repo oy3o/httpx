@@ -64,24 +64,18 @@ func SecurityHeaders(cfgs ...SecurityConfig) Middleware {
 			// 注意: map key 必须是 Canonicalized 的格式
 
 			// 防止页面被嵌入 iframe (Clickjacking protection)
-			if len(h["X-Frame-Options"]) == 0 {
-				h["X-Frame-Options"] = secValXFrameOptions
-			}
+			// For unconditional overwrites where we don't care about existing values, avoid checking len()
+			// because the lookup overhead is more expensive than just overwriting.
+			h["X-Frame-Options"] = secValXFrameOptions
 
 			// 防止浏览器推断 MIME 类型 (MIME sniffing protection)
-			if len(h["X-Content-Type-Options"]) == 0 {
-				h["X-Content-Type-Options"] = secValXContentTypeOptions
-			}
+			h["X-Content-Type-Options"] = secValXContentTypeOptions
 
 			// 启用浏览器内置的 XSS 过滤器 (XSS protection)
-			if len(h["X-Xss-Protection"]) == 0 {
-				h["X-Xss-Protection"] = secValXXSSProtection
-			}
+			h["X-Xss-Protection"] = secValXXSSProtection
 
 			// 控制 Referrer 信息的传递
-			if len(h["Referrer-Policy"]) == 0 {
-				h["Referrer-Policy"] = secValReferrerPolicy
-			}
+			h["Referrer-Policy"] = secValReferrerPolicy
 
 			// 2. HSTS (仅在 HTTPS 下生效)
 			if hstsValue != nil {

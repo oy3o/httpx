@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2026-03-25 - [Faster Direct Header Assignment for Unconditional Overwrites]
+**Learning:** Do not wrap map assignments in a length or existence check (e.g., `if len(w.Header()["Content-Type"]) == 0 { w.Header()["Content-Type"] = val }`) strictly to avoid a redundant assignment. The map lookup overhead to check length is actually slower than overwriting unconditionally.
+**Action:** For headers that we always want to set/overwrite (like security headers such as `X-Frame-Options`), assign the pre-allocated slice directly without wrapping it in an `if len() == 0` check.
