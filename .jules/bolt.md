@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2026-03-25 - [Avoid Parser Allocations in Middleware Hot Paths]
+**Learning:** Middleware that parses network information (like `net.ParseIP` in client IP extraction) generates heavy memory allocations (allocating new byte slices). If the parsed result is only used conditionally (e.g. checking against `trustedProxies`), running it unconditionally for every request causes severe performance degradation, especially when no proxies are configured.
+**Action:** In hot paths (like middleware loops), defer expensive parsing or allocating operations (e.g., `net.ParseIP`) by wrapping them in pre-condition checks, ensuring they only run if functionally required (e.g., check `if len(trustedProxies) > 0` before parsing the IP).
