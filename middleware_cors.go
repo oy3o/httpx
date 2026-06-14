@@ -39,6 +39,19 @@ func CORS(opts CORSOptions) Middleware {
 		exposedHeaders = strings.Join(opts.ExposedHeaders, ", ")
 	}
 
+	// Pre-allocate slices for terminal OPTIONS preflight requests.
+	// ⚠️ IMPORTANT: These slices must ONLY be used for terminal handlers (where next.ServeHTTP is NOT called),
+	// otherwise downstream code could mutate them causing cross-request data races.
+	// In CORS, HTTP OPTIONS preflight requests are terminal, making this a safe optimization.
+	allowedMethodsSlice := []string{allowedMethods}
+	allowedHeadersSlice := []string{allowedHeaders}
+	var exposedHeadersSlice []string
+	if exposedHeaders != "" {
+		exposedHeadersSlice = []string{exposedHeaders}
+	}
+	starOriginSlice := []string{"*"}
+	trueCredSlice := []string{"true"}
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			origin := r.Header.Get("Origin")
@@ -63,6 +76,7 @@ func CORS(opts CORSOptions) Middleware {
 			}
 
 			h := w.Header()
+			isOptions := r.Method == http.MethodOptions
 			// ⚡ Bolt: 使用直接 map 赋值代替 w.Header().Set()
 			// 分配新的 []string 以避免多个请求之间的数据竞争和共享状态污染，
 			// 但通过跳过 textproto.CanonicalMIMEHeaderKey 格式化调用，仍然能显著节省 CPU 和内存开销。
@@ -71,7 +85,11 @@ func CORS(opts CORSOptions) Middleware {
 			varyByOrigin := false
 			if opts.AllowCredentials {
 				h["Access-Control-Allow-Origin"] = []string{origin}
-				h["Access-Control-Allow-Credentials"] = []string{"true"}
+				if isOptions {
+					h["Access-Control-Allow-Credentials"] = trueCredSlice
+				} else {
+					h["Access-Control-Allow-Credentials"] = []string{"true"}
+				}
 				varyByOrigin = true
 			} else {
 				// 如果没有 Credentials，可以使用配置的值（可能是 "*"）
@@ -84,20 +102,27 @@ func CORS(opts CORSOptions) Middleware {
 						break
 					}
 				}
-				h["Access-Control-Allow-Origin"] = []string{val}
+				if val == "*" && isOptions {
+					h["Access-Control-Allow-Origin"] = starOriginSlice
+				} else {
+					h["Access-Control-Allow-Origin"] = []string{val}
+				}
 				varyByOrigin = val != "*"
 			}
 
 			if varyByOrigin {
+				// We cannot safely use a shared slice here even for OPTIONS requests,
+				// because upstream middleware (like Compress/Accept-Encoding) might have already set Vary.
+				// Overwriting it would cause a functional regression.
 				h["Vary"] = append(h["Vary"], "Origin")
 			}
 
 			// 处理 Preflight OPTIONS 请求
-			if r.Method == http.MethodOptions {
-				h["Access-Control-Allow-Methods"] = []string{allowedMethods}
-				h["Access-Control-Allow-Headers"] = []string{allowedHeaders}
+			if isOptions {
+				h["Access-Control-Allow-Methods"] = allowedMethodsSlice
+				h["Access-Control-Allow-Headers"] = allowedHeadersSlice
 				if exposedHeaders != "" {
-					h["Access-Control-Expose-Headers"] = []string{exposedHeaders}
+					h["Access-Control-Expose-Headers"] = exposedHeadersSlice
 				}
 				w.WriteHeader(http.StatusNoContent)
 				return
