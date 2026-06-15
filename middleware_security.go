@@ -21,10 +21,10 @@ type SecurityConfig struct {
 
 // 预先分配静态的安全响应头值，避免每次请求都在 w.Header().Set 中分配新的 []string
 var (
-	secValXFrameOptions        = []string{"DENY"}
-	secValXContentTypeOptions  = []string{"nosniff"}
-	secValXXSSProtection       = []string{"1; mode=block"}
-	secValReferrerPolicy       = []string{"strict-origin-when-cross-origin"}
+	secValXFrameOptions       = []string{"DENY"}
+	secValXContentTypeOptions = []string{"nosniff"}
+	secValXXSSProtection      = []string{"1; mode=block"}
+	secValReferrerPolicy      = []string{"strict-origin-when-cross-origin"}
 )
 
 // SecurityHeaders 返回一个中间件，用于添加通用的安全响应头。

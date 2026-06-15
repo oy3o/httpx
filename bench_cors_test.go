@@ -8,9 +8,9 @@ import (
 
 func BenchmarkCORSOptions(b *testing.B) {
 	mw := CORS(CORSOptions{
-		AllowedOrigins: []string{"*"},
-		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
-		AllowedHeaders: []string{"Content-Type", "Authorization", "X-Requested-With"},
+		AllowedOrigins:   []string{"*"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
+		AllowedHeaders:   []string{"Content-Type", "Authorization", "X-Requested-With"},
 		AllowCredentials: false,
 		MaxAge:           86400,
 	})
