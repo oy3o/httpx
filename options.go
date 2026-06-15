@@ -7,12 +7,12 @@ import (
 )
 
 type config struct {
-	noEnvelope  bool
-	validator   *validator.Validate
-	binders     []Binder
-	errorFunc   ErrorFunc
-	errorHook   func(ctx context.Context, err error)
-	maxBodySize int64
+	noEnvelope   bool
+	validator    *validator.Validate
+	binders      []Binder
+	errorFunc    ErrorFunc
+	errorHook    func(ctx context.Context, err error)
+	maxBodySize  int64
 	noVarySearch []string
 }
 
