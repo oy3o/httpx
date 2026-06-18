@@ -6,6 +6,24 @@ import (
 	"testing"
 )
 
+type dummyResponseWriter struct {
+	header http.Header
+}
+
+func newDummyResponseWriter() *dummyResponseWriter {
+	return &dummyResponseWriter{header: make(http.Header)}
+}
+
+func (w *dummyResponseWriter) Header() http.Header {
+	return w.header
+}
+
+func (w *dummyResponseWriter) Write([]byte) (int, error) {
+	return 0, nil
+}
+
+func (w *dummyResponseWriter) WriteHeader(statusCode int) {}
+
 func BenchmarkCORSOptions(b *testing.B) {
 	mw := CORS(CORSOptions{
 		AllowedOrigins: []string{"*"},
@@ -19,10 +37,12 @@ func BenchmarkCORSOptions(b *testing.B) {
 	req := httptest.NewRequest("OPTIONS", "/", nil)
 	req.Header.Set("Origin", "http://example.com")
 
+	w := newDummyResponseWriter()
+
 	b.ResetTimer()
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		w := httptest.NewRecorder()
+		w.header = make(http.Header)
 		handler.ServeHTTP(w, req)
 	}
 }
