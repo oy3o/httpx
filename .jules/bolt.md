@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2026-03-25 - [Optimize Client IP Parsing]
+**Learning:** In hot paths like client IP parsing middleware, performing unnecessary operations (e.g. `net.ParseIP`) when no trusted proxies are configured adds overhead. Also, using string manipulations like `strings.TrimPrefix` and `strings.TrimSuffix` for removing single byte characters ('[', ']') allocates memory.
+**Action:** Defer expensive parsing operations by checking `len(trustedProxies) > 0` first. Use zero-allocation slice bounds checks (e.g. `if len(ip) > 0 && ip[0] == '[' { ip = ip[1:] }`) instead of `strings.TrimPrefix`/`strings.TrimSuffix` for single byte manipulation. Replace `r.Header.Get("Key")` with direct map lookup `r.Header["Key"]` to avoid `textproto.CanonicalMIMEHeaderKey` overhead on the read path.
