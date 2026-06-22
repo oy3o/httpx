@@ -28,20 +28,24 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var ip string
 
-			// Get immediate peer IP (RemoteAddr)
-			remoteIPStr, _, err := net.SplitHostPort(r.RemoteAddr)
-			if err != nil {
-				remoteIPStr = r.RemoteAddr
-			}
-			remoteIP := net.ParseIP(remoteIPStr)
+			var remoteIPStr string
 
 			// Check if the immediate peer is a trusted proxy
+			// ⚡ Bolt: Defer expensive net.SplitHostPort and net.ParseIP calls unless trusted proxies are configured
 			isTrusted := false
-			if remoteIP != nil {
-				for _, proxyNet := range trustedProxies {
-					if proxyNet.Contains(remoteIP) {
-						isTrusted = true
-						break
+			if len(trustedProxies) > 0 {
+				var err error
+				remoteIPStr, _, err = net.SplitHostPort(r.RemoteAddr)
+				if err != nil {
+					remoteIPStr = r.RemoteAddr
+				}
+				remoteIP := net.ParseIP(remoteIPStr)
+				if remoteIP != nil {
+					for _, proxyNet := range trustedProxies {
+						if proxyNet.Contains(remoteIP) {
+							isTrusted = true
+							break
+						}
 					}
 				}
 			}
@@ -52,7 +56,7 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 					// XFF: client, proxy1, proxy2
 					// We trust the chain provided by our trusted proxy.
 					// Real client is usually the first one.
-					if idx := strings.Index(xff, ","); idx != -1 {
+					if idx := strings.IndexByte(xff, ','); idx != -1 {
 						ip = strings.TrimSpace(xff[:idx])
 					} else {
 						ip = strings.TrimSpace(xff)
@@ -69,12 +73,23 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 
 			// 3. Fallback to RemoteAddr (Untrusted peer, or headers empty)
 			if ip == "" {
+				if remoteIPStr == "" {
+					var err error
+					remoteIPStr, _, err = net.SplitHostPort(r.RemoteAddr)
+					if err != nil {
+						remoteIPStr = r.RemoteAddr
+					}
+				}
 				ip = remoteIPStr
 			}
 
 			// Clean up
-			ip = strings.TrimPrefix(ip, "[")
-			ip = strings.TrimSuffix(ip, "]")
+			if len(ip) > 0 && ip[0] == '[' {
+				ip = ip[1:]
+			}
+			if len(ip) > 0 && ip[len(ip)-1] == ']' {
+				ip = ip[:len(ip)-1]
+			}
 
 			ctx := context.WithValue(r.Context(), clientIPKey{}, ip)
 			next.ServeHTTP(w, r.WithContext(ctx))
