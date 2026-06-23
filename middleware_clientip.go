@@ -33,15 +33,17 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 			if err != nil {
 				remoteIPStr = r.RemoteAddr
 			}
-			remoteIP := net.ParseIP(remoteIPStr)
 
 			// Check if the immediate peer is a trusted proxy
 			isTrusted := false
-			if remoteIP != nil {
-				for _, proxyNet := range trustedProxies {
-					if proxyNet.Contains(remoteIP) {
-						isTrusted = true
-						break
+			if len(trustedProxies) > 0 {
+				remoteIP := net.ParseIP(remoteIPStr)
+				if remoteIP != nil {
+					for _, proxyNet := range trustedProxies {
+						if proxyNet.Contains(remoteIP) {
+							isTrusted = true
+							break
+						}
 					}
 				}
 			}
@@ -52,7 +54,7 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 					// XFF: client, proxy1, proxy2
 					// We trust the chain provided by our trusted proxy.
 					// Real client is usually the first one.
-					if idx := strings.Index(xff, ","); idx != -1 {
+					if idx := strings.IndexByte(xff, ','); idx != -1 {
 						ip = strings.TrimSpace(xff[:idx])
 					} else {
 						ip = strings.TrimSpace(xff)
@@ -73,8 +75,14 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 			}
 
 			// Clean up
-			ip = strings.TrimPrefix(ip, "[")
-			ip = strings.TrimSuffix(ip, "]")
+			// ⚡ Bolt: Use zero-allocation slice bounds checks instead of strings.TrimPrefix and strings.TrimSuffix
+			// to reduce function call overhead when handling bracketed IPv6 addresses (e.g., [::1]).
+			if len(ip) > 0 && ip[0] == '[' {
+				ip = ip[1:]
+			}
+			if len(ip) > 0 && ip[len(ip)-1] == ']' {
+				ip = ip[:len(ip)-1]
+			}
 
 			ctx := context.WithValue(r.Context(), clientIPKey{}, ip)
 			next.ServeHTTP(w, r.WithContext(ctx))
