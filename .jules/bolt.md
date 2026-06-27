@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2023-11-09 - [Pre-allocate Static Slices for CORS Preflight Terminal Handler]
+**Learning:** In the `CORS` middleware, the `OPTIONS` preflight request branch returns immediately and does not call `next.ServeHTTP()`. This means downstream middlewares cannot mutate the response headers via `.Set()` (which would alter the underlying slice). Therefore, it is entirely safe to pre-allocate `[]string` slice variables for headers like `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers` at the middleware initialization stage, and use direct map assignment (`h["..."] = preAllocatedSlice`). This avoids assigning new string slices on every single `OPTIONS` request.
+**Action:** When bypassing `w.Header().Set()` using direct map assignments for terminal handlers (where `next.ServeHTTP` is not called and the response is finalized), use globally shared or closure-captured pre-allocated string slices to maximize allocation savings.
