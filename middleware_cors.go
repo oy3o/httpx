@@ -39,6 +39,15 @@ func CORS(opts CORSOptions) Middleware {
 		exposedHeaders = strings.Join(opts.ExposedHeaders, ", ")
 	}
 
+	// ⚡ Bolt: Pre-allocate static slices for CORS preflight terminal handler.
+	// Since OPTIONS request is terminal and doesn't call next.ServeHTTP(), we can use shared slices for static headers to avoid allocation on every preflight request.
+	allowedMethodsSlice := []string{allowedMethods}
+	allowedHeadersSlice := []string{allowedHeaders}
+	var exposedHeadersSlice []string
+	if exposedHeaders != "" {
+		exposedHeadersSlice = []string{exposedHeaders}
+	}
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			origin := r.Header.Get("Origin")
@@ -94,10 +103,10 @@ func CORS(opts CORSOptions) Middleware {
 
 			// 处理 Preflight OPTIONS 请求
 			if r.Method == http.MethodOptions {
-				h["Access-Control-Allow-Methods"] = []string{allowedMethods}
-				h["Access-Control-Allow-Headers"] = []string{allowedHeaders}
-				if exposedHeaders != "" {
-					h["Access-Control-Expose-Headers"] = []string{exposedHeaders}
+				h["Access-Control-Allow-Methods"] = allowedMethodsSlice
+				h["Access-Control-Allow-Headers"] = allowedHeadersSlice
+				if exposedHeadersSlice != nil {
+					h["Access-Control-Expose-Headers"] = exposedHeadersSlice
 				}
 				w.WriteHeader(http.StatusNoContent)
 				return
