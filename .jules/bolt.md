@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2026-03-24 - [Avoid Slice Allocation for Terminal Headers]
+**Learning:** Assigning a global/shared pre-allocated slice directly to HTTP header maps (e.g., `w.Header()["Key"] = sharedSlice`) avoids allocations in terminal handlers (like CORS preflight `OPTIONS` requests) where `next.ServeHTTP()` is not called. This is safe because downstream middleware cannot execute and mutate the slice via index assignment.
+**Action:** Always pre-allocate slices for static headers in terminal handlers.
