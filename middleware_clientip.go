@@ -33,15 +33,16 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 			if err != nil {
 				remoteIPStr = r.RemoteAddr
 			}
-			remoteIP := net.ParseIP(remoteIPStr)
 
 			// Check if the immediate peer is a trusted proxy
 			isTrusted := false
-			if remoteIP != nil {
-				for _, proxyNet := range trustedProxies {
-					if proxyNet.Contains(remoteIP) {
-						isTrusted = true
-						break
+			if len(trustedProxies) > 0 {
+				if remoteIP := net.ParseIP(remoteIPStr); remoteIP != nil {
+					for _, proxyNet := range trustedProxies {
+						if proxyNet.Contains(remoteIP) {
+							isTrusted = true
+							break
+						}
 					}
 				}
 			}
@@ -72,9 +73,13 @@ func NewClientIPMiddleware(trustedProxiesCIDR []string) func(http.Handler) http.
 				ip = remoteIPStr
 			}
 
-			// Clean up
-			ip = strings.TrimPrefix(ip, "[")
-			ip = strings.TrimSuffix(ip, "]")
+			// Clean up (avoid strings.TrimPrefix/Suffix allocations in hot path)
+			if len(ip) > 0 && ip[0] == '[' {
+				ip = ip[1:]
+			}
+			if len(ip) > 0 && ip[len(ip)-1] == ']' {
+				ip = ip[:len(ip)-1]
+			}
 
 			ctx := context.WithValue(r.Context(), clientIPKey{}, ip)
 			next.ServeHTTP(w, r.WithContext(ctx))
