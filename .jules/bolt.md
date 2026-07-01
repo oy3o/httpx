@@ -42,3 +42,6 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+## 2024-05-20 - [Avoid unnecessary parsing in hot paths]
+**Learning:** Parsing IPs using `net.ParseIP` is somewhat expensive. When `trustedProxies` is empty, this operation is unnecessary but still allocates memory. Additionally, single-character searches using `strings.Index` and string trim functions (`strings.TrimPrefix`, `strings.TrimSuffix`) cause unnecessary allocations and overhead.
+**Action:** Always wrap expensive parsers/validators in precondition checks (e.g. `if len(trustedProxies) > 0 { net.ParseIP(...) }`). Use `strings.IndexByte` for single character lookups. Use zero-allocation slice bounds checks `if len(s) > 0 && s[0] == '[' { s = s[1:] }` instead of `strings.TrimPrefix`.
