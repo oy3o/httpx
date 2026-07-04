@@ -42,3 +42,7 @@
 **Learning:** `sonic.Marshal` returns a byte slice precisely sized to its contents (`cap == len`). Consequently, `append(data, '
 ')` will allocate a completely new backing array and copy the entire JSON payload into memory just to add a single newline character. This is a severe O(N) memory regression.
 **Action:** Use consecutive `w.Write` calls instead of `append`, as `http.ResponseWriter` inherently buffers writes via `bufio.Writer`, making the consecutive writes highly efficient.
+
+## 2023-11-20 - [Zero-Allocation Client IP Extraction]
+**Learning:** In hot-path middleware like Client IP extraction, standard library functions like `strings.Index` and unconditional parsing like `net.ParseIP` can add measurable CPU and memory overhead. Deferring `net.ParseIP` until required (i.e. checking if there are actually any `trustedProxies` first) prevents unnecessary execution and allocations. `strings.IndexByte` is also significantly faster than `strings.Index` for single character searches.
+**Action:** Always wrap expensive parsing or allocating operations (e.g., `net.ParseIP`) in pre-condition checks (e.g., `if len(trustedProxies) > 0`) to defer execution on cold paths, and prefer byte-level search operations like `IndexByte` instead of generic `strings.Index` for single character lookups.
